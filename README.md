@@ -1,16 +1,22 @@
-# React + Vite
+# JubArt
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+ERP fictício de distribuidora de livros, criado para testar o Surface (Pluggy). Todos os dados são inventados.
 
-Currently, two official plugins are available:
+- **App publicado:** https://priscillaamaral.github.io/jubart/
+- **Tecnologia:** React + Vite
+- **Sidebar do Surface:** instalada com `npx @onesurface/surface-cli integrate --path . --resource pedidos --yes` (relatório em `.surface/integration-report.md`)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Como funciona
 
-## React Compiler
+- As telas de pedidos, catálogo e livrarias usam dados de exemplo guardados no navegador.
+- O botão **Surface**, no canto inferior direito, abre a sidebar com o miniapp **A receber** (`public/surface/recebiveis.html`), registrado em `public/surface.capabilities.js`.
+- O miniapp tenta ler `pedidos_totais` e `livrarias` pela API provisionada no Surface One (app JubArt 2). Se o navegador não conseguir ler a API, ele mostra os dados do próprio ERP e avisa a fonte na tela.
+- A chave da API **não fica no repositório**. Em `public/surface.local.js` ela é lida do navegador, depois de informada na tela **Configurar Surface** do app.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Desenvolvimento
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```
+npm install
+npm run dev      # roda local
+npm run build    # gera a pasta docs/, publicada pelo GitHub Pages
+```
