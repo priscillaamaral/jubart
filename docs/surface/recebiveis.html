@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A receber · JubArt</title>
+<style>
+:root{--pri:#036cb2;--pric:#fff;--ink:#101418;--mute:#5b6670;--line:#e3e7eb;--bg:#fff;--bad:#b42318;--ok:#1d7a4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.5 Manrope,system-ui,sans-serif}
+h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:20px 0 8px}
+p{margin:0}.mute{color:var(--mute);font-size:12.5px}
+.hero{background:var(--pri);color:var(--pric);border-radius:12px;padding:14px 16px;margin:14px 0 10px}
+.hero span{display:block;font-size:12.5px;opacity:.85}.hero b{font-size:28px;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.box span{display:block;font-size:12px;color:var(--mute)}.box b{font-size:18px;font-variant-numeric:tabular-nums}
+.bar{margin-bottom:10px}.bar div:first-child{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.track{height:8px;border-radius:99px;background:var(--line);margin-top:4px;overflow:hidden}.track i{display:block;height:100%;background:var(--pri);border-radius:99px}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.item b{font-variant-numeric:tabular-nums}.item small{color:var(--mute);font-size:12px}
+.late{color:var(--bad);font-weight:600}.soon{color:var(--ok)}
+.src{margin-top:18px;padding:10px 12px;border-radius:10px;background:#f4f6f8;font-size:12.5px;color:var(--mute)}
+.src b{color:var(--ink)}
+</style>
+</head>
+<body>
+<h1>A receber</h1>
+<p class="mute">Pedidos de livrarias ainda não entregues, por vencimento.</p>
+<div id="app"><p class="mute" style="margin-top:16px">Carregando…</p></div>
+<script>
+{
+const app = document.getElementById('app');
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const day = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const fdate = d => d.toLocaleDateString('pt-BR');
+let cfg = null, started = false;
+
+function render(rows, fonte) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const open = rows.filter(r => r.status !== 'Entregue' && r.status !== 'Cancelado').sort((a, b) => day(a.vencimento) - day(b.vencimento));
+  const total = open.reduce((a, r) => a + r.total, 0);
+  const dias = r => Math.round((day(r.vencimento) - today) / 864e5);
+  const late = open.filter(r => dias(r) < 0);
+  const byStore = {};
+  open.forEach(r => { byStore[r.livraria] = (byStore[r.livraria] || 0) + r.total; });
+  const stores = Object.entries(byStore).sort((a, b) => b[1] - a[1]);
+  const max = stores.length ? stores[0][1] : 1;
+  app.innerHTML =
+    `<div class="hero"><span>Total a receber</span><b>${brl(total)}</b></div>
+     <div class="two"><div class="box"><span>Pedidos em aberto</span><b>${open.length}</b></div><div class="box"><span>Vencidos</span><b class="${late.length ? 'late' : ''}">${late.length}</b></div></div>
+     <h2>Por livraria</h2>
+     ${stores.map(([n, v]) => `<div class="bar"><div><span>${esc(n)}</span><b>${brl(v)}</b></div><div class="track"><i style="width:${Math.max(4, v / max * 100)}%"></i></div></div>`).join('') || '<p class="mute">Nada em aberto.</p>'}
+     <h2>Próximos vencimentos</h2>
+     ${open.map(r => { const d = dias(r); return `<div class="item"><span><b>#${esc(r.pedido_id)}</b> ${esc(r.livraria)}</span><b>${brl(r.total)}</b><small>${esc(r.status)} · vence ${fdate(day(r.vencimento))}</small><small class="${d < 0 ? 'late' : d <= 7 ? 'soon' : ''}">${d < 0 ? 'vencido há ' + (-d) + ' d' : d === 0 ? 'vence hoje' : 'em ' + d + ' d'}</small></div>`; }).join('') || '<p class="mute">Nenhum pedido em aberto.</p>'}
+     <div class="src">${fonte}</div>`;
+}
+
+async function fromApi() {
+  if (!cfg || !cfg.apiBase || !cfg.apiKey) throw new Error('sem chave');
+  const get = async path => {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const r = await fetch(cfg.apiBase + path, { headers: { 'x-api-key': cfg.apiKey }, signal: ctl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  };
+  const [tot, livs] = await Promise.all([get('/pedidos_totais'), get('/livrarias')]);
+  const nome = Object.fromEntries(livs.map(l => [l.id, l.nome]));
+  return tot.map(r => ({ pedido_id: r.pedido_id, livraria: nome[r.livraria_id] || 'Livraria ' + r.livraria_id, status: r.status, vencimento: r.vencimento, total: +r.total }));
+}
+
+function fromErp() {
+  try { const x = JSON.parse(localStorage.getItem('jubart-recebiveis')); if (Array.isArray(x)) return x; } catch (e) {}
+  return [];
+}
+
+async function load() {
+  if (started) return; started = true;
+  try {
+    render(await fromApi(), '<b>Fonte: API do Surface One</b> (banco da JubArt, lido agora).');
+  } catch (e) {
+    const motivo = !cfg || !cfg.apiKey ? 'A chave da API ainda não foi configurada.' : 'O navegador não conseguiu ler a API do Surface (' + esc(e.message || e.name) + ').';
+    render(fromErp(), '<b>Fonte: dados do ERP neste navegador.</b> ' + motivo);
+  }
+}
+
+addEventListener('message', ev => {
+  if (ev.source !== parent || ev.origin !== location.origin || !ev.data) return;
+  if (ev.data.type === 'surface:config') { cfg = ev.data.config; load(); }
+  if (ev.data.type === 'surface:theme' && ev.data.theme) {
+    const t = ev.data.theme, s = document.documentElement.style;
+    if (t.primary) s.setProperty('--pri', t.primary);
+    if (t.primaryContrast) s.setProperty('--pric', t.primaryContrast);
+    if (t.font) document.body.style.fontFamily = t.font;
+  }
+});
+// Avisa o carregador da Surface que o miniapp está pronto (ele responde com a configuração e o tema).
+if (parent !== window) parent.postMessage({ type: 'surface:ready', title: 'A receber' }, location.origin);
+// Sem configuração (por exemplo, sem chave), mostra os dados do ERP depois de um instante.
+setTimeout(load, 1500);
+}
+</script>
+</body>
+</html>

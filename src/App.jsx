@@ -11,7 +11,13 @@ export default function App() {
   const [view, setView] = useState('pedidos')
   const [sel, setSel] = useState(1006)
   const [cfg, setCfg] = useState(false)
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { /* ignora */ } }, [S])
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(S))
+      // resumo lido pelo miniapp "A receber" da sidebar quando a API não responde ao navegador
+      localStorage.setItem('jubart-recebiveis', JSON.stringify(S.orders.map(o => ({ pedido_id: o.id, livraria: store(o.st).n, status: o.status, vencimento: o.venc, total: tot(o).total }))))
+    } catch { /* ignora */ }
+  }, [S])
 
   const setStatus = (id, status) => setS(s => {
     const o = s.orders.find(x => x.id === id)
@@ -39,7 +45,7 @@ export default function App() {
         <button className="ghost" onClick={() => setCfg(true)}>Configurar Surface</button>
       </nav>
     </header>
-    <div className="sample">Dados fictícios para teste. As telas usam dados de exemplo guardados neste navegador. O botão Surface, no canto inferior direito, lê os dados reais pela API.</div>
+    <div className="sample">Dados fictícios para teste. As telas usam dados de exemplo guardados neste navegador. O botão Surface, no canto inferior direito, abre o miniapp A receber.</div>
     {!hasKey() && <div className="warn">A sidebar do Surface ainda não tem a chave da API. <button onClick={() => setCfg(true)}>Configurar Surface</button></div>}
     <main>
       {view === 'pedidos' && <Pedidos S={S} sel={sel} setSel={setSel} setView={setView} setStatus={setStatus} />}
